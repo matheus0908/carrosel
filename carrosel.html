@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Carrossel de Conexões V7 (Refinado)</title>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #0b1a2e; 
+            background-image: url('fundo.png'); 
+            background-size: cover;
+            background-position: center;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        /* O Viewport agora controla o empilhamento (stacking) */
+        .carousel-viewport {
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+
+        /* * 1. TRILHO DAS FOTOS (NA FRENTE)
+         * z-index: 10;
+         */
+        .carousel-track {
+            display: flex;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 10; /* <<<<<< NA FRENTE */
+        }
+
+        .carousel-item {
+            width: 100vw;
+            height: 100vh;
+            flex-shrink: 0;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            filter: blur(8px);
+            transform: scale(0.95);
+            transition: opacity 0.6s ease-out, filter 0.6s ease-out, transform 0.6s ease-out;
+        }
+        
+        .carousel-item.active {
+            opacity: 1;
+            filter: blur(0px);
+            transform: scale(1);
+        }
+
+        .photo-frame {
+            width: 60vh; 
+            height: 60vh;
+            max-width: 600px;
+            max-height: 600px;
+            border: 3px solid rgba(0, 221, 255, 0.7);
+            box-shadow: 0 0 15px rgba(0, 221, 255, 0.5), 
+                        0 0 25px rgba(0, 221, 255, 0.3);
+            background-color: rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        .photo-frame img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        /* * 2. ANIMAÇÃO DE CONEXÃO (ATRÁS)
+         * z-index: 5;
+         * Posição 'absolute' (não 'fixed') para obedecer o z-index
+         */
+        #connection-animation {
+            position: absolute; /* <<<<<< MUDANÇA CRÍTICA */
+            top: 50%;
+            left: 0;
+            width: 100%;
+            height: 100px; 
+            transform: translateY(-50%);
+            z-index: 5; /* <<<<<< ATRÁS */
+            pointer-events: none;
+            opacity: 0; 
+            transition: opacity 0.2s ease-out;
+        }
+
+        #connection-animation svg {
+            width: 100%;
+            height: 100%;
+            viewBox="0 0 1000 100"
+            preserveAspectRatio="none">
+        }
+
+        /* * 3. EFEITO DE RAIO (REFINADO)
+         * Traz de volta o brilho (glow) e o flicker (tremulação)
+         */
+        .branch {
+            fill: none;
+            stroke: #00ffff;
+            stroke-width: 3; /* Mais refinado que 5 */
+            stroke-linecap: round;
+            
+            /* Filtro de brilho (glow) */
+            filter: url(#simple-glow);
+            
+            stroke-dasharray: 1500;
+            stroke-dashoffset: 1500;
+        }
+        
+        /* Ramos secundários */
+        .branch-2, .branch-3 {
+            stroke: rgba(0, 255, 255, 0.6);
+            stroke-width: 1;
+        }
+
+        /* * 4. ANIMAÇÕES (CAMINHANDO + TREMULAÇÃO) */
+        
+        #connection-animation.animate-right { opacity: 1; }
+        #connection-animation.animate-right .branch {
+            transition: stroke-dashoffset 0.8s cubic-bezier(0.76, 0, 0.24, 1);
+            stroke-dashoffset: -1500;
+            /* Animação de "flicker" para não ser estático */
+            animation: flicker 0.15s linear infinite; 
+        }
+
+        #connection-animation.animate-left { opacity: 1; }
+        #connection-animation.animate-left .branch {
+            transition: stroke-dashoffset 0.8s cubic-bezier(0.76, 0, 0.24, 1);
+            stroke-dashoffset: 3500; 
+            animation: flicker 0.15s linear infinite;
+        }
+        
+        /* Atraso dos ramos */
+        #connection-animation.animate-right .branch-2,
+        #connection-animation.animate-left .branch-2 { transition-delay: 0.1s; }
+        #connection-animation.animate-right .branch-3,
+        #connection-animation.animate-left .branch-3 { transition-delay: 0.05s; }
+
+        /* Animação de tremulação (flicker) */
+        @keyframes flicker {
+            0%   { opacity: 1; filter: url(#simple-glow); }
+            50%  { opacity: 0.7; filter: url(#simple-glow); }
+            100% { opacity: 1; filter: url(#simple-glow); }
+        }
+        
+        .instructions {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: rgba(255, 255, 255, 0.5);
+            font-size: 0.9em;
+            z-index: 20; 
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="carousel-viewport">
+        
+        <div class="carousel-track">
+            </div>
+
+        <div id="connection-animation">
+            <svg>
+                <defs>
+                    <filter id="simple-glow">
+                        <feGaussianBlur stdDeviation="3.5" result="coloredBlur"/>
+                        <feMerge>
+                            <feMergeNode in="coloredBlur"/>
+                            <feMergeNode in="SourceGraphic"/>
+                        </feMerge>
+                    </filter>
+                </defs>
+                
+                <path class="branch branch-1" d="M 0 50 L 100 55 L 200 40 L 300 60 L 400 45 L 500 50 L 600 55 L 700 40 L 800 60 L 900 45 L 1000 50"></path>
+                <path class="branch branch-2" d="M 0 40 L 150 45 L 250 50 L 350 35 L 450 55 L 550 45 L 650 50 L 750 35 L 850 55 L 1000 60"></path>
+                <path class="branch branch-3" d="M 0 60 L 120 50 L 220 65 L 320 45 L 420 55 L 520 60 L 620 50 L 720 65 L 820 45 L 920 55 L 1000 50"></path>
+            </svg>
+        </div>
+    </div>
+
+    <div class="instructions">
+     
+    </div>
+
+    <script>
+        // =========================================================================
+        // PASSO 1: CONFIGURE SUAS FOTOS AQUI
+        // =========================================================================
+        const minhasFotos = [
+            { src: "foto1.jpg" }, 
+            { src: "foto2.jpeg" }  
+        ];
+
+        // =========================================================================
+        // PASSO 2: O CÓDIGO DO CARROSSEL (LÓGICA V6/V7)
+        // =========================================================================
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const track = document.querySelector('.carousel-track');
+            const connectionAnim = document.getElementById('connection-animation');
+            const paths = connectionAnim.querySelectorAll('.branch');
+            
+            let currentIndex = 0;
+            let isAnimating = false;
+            let items = [];
+
+            function initCarousel() {
+                if (minhasFotos.length === 0) return;
+                
+                minhasFotos.forEach((foto, index) => {
+                    const item = document.createElement('div');
+                    item.className = 'carousel-item';
+                    if (index === 0) item.classList.add('active');
+                    
+                    item.innerHTML = `
+                        <div class="photo-frame">
+                            <img src="${foto.src}" alt="Foto ${index + 1}">
+                        </div>
+                    `;
+                    track.appendChild(item);
+                });
+                items = document.querySelectorAll('.carousel-item');
+            }
+
+            function moveTo(newIndex, direction) {
+                if (isAnimating || items.length === 0) return;
+                
+                if (newIndex < 0) {
+                    newIndex = items.length - 1;
+                } else if (newIndex >= items.length) {
+                    newIndex = 0;
+                }
+                
+                isAnimating = true;
+
+                const oldItem = items[currentIndex];
+                const newItem = items[newIndex];
+
+                // * FASE 1: FADE OUT
+                oldItem.classList.remove('active');
+
+                // * FASE 2: ANIMAÇÃO DE CONEXÃO
+                setTimeout(() => {
+                    connectionAnim.style.opacity = '1';
+                    
+                    // Reseta a posição dos 3 ramos
+                    paths.forEach(path => {
+                        path.style.transition = 'none';
+                        if (direction === 'right') {
+                            path.style.strokeDashoffset = '1500'; 
+                        } else { // 'left'
+                            path.style.strokeDashoffset = '-1500'; 
+                        }
+                    });
+                    
+                    connectionAnim.offsetHeight; // Força o reset
+                    
+                    // Ativa a classe CSS que anima (com flicker)
+                    connectionAnim.className = (direction === 'right') ? 'animate-right' : 'animate-left';
+                    
+                    track.style.transition = 'none';
+                    track.style.transform = `translateX(-${newIndex * 100}vw)`;
+                
+                }, 600); 
+
+                // * FASE 3: FADE IN
+                setTimeout(() => {
+                    newItem.classList.add('active');
+                }, 800); 
+
+                // * FASE 4: LIMPEZA
+                setTimeout(() => {
+                    connectionAnim.className = ''; // Remove .animate-right/left
+                    connectionAnim.style.opacity = '0'; // Esconde
+                    paths.forEach(path => { path.style.transition = 'none'; });
+                    
+                    currentIndex = newIndex;
+                    isAnimating = false;
+                }, 1400); 
+            }
+
+            // Ouve os comandos do teclado
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'ArrowRight') {
+                    moveTo(currentIndex + 1, 'right');
+                } else if (e.key === 'ArrowLeft') {
+                    moveTo(currentIndex - 1, 'left');
+                }
+            });
+
+            initCarousel();
+        });
+    </script>
+</body>
+</html>
